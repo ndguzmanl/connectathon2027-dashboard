@@ -193,6 +193,13 @@
   .kanban-card .kc-actions button{padding:2px 7px; font-size:10.5px;}
   .kanban-empty{color:var(--text-dim); font-size:11px; text-align:center; padding:18px 4px; border:1px dashed var(--border); border-radius:8px;}
   @media (max-width: 900px){ .kanban-board{grid-template-columns:1fr 1fr;} }
+  .pt-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-bottom:18px;}
+  .pt-card{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px;}
+  .pt-card h3{margin:0 0 4px; font-size:15px;} .pt-card .big{font-size:28px; font-weight:700;}
+  .pt-bars{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;} .pt-chip{background:rgba(163,32,26,.10); border-radius:8px; padding:4px 9px; font-size:12px; font-weight:600;}
+  .pt-tag{display:inline-block; border-radius:6px; padding:1px 7px; font-size:11.5px; font-weight:700; background:#eee; margin-right:4px;}
+  .pt-warn{color:#b45309; font-weight:600;} .pt-ok{color:#15803d; font-weight:600;}
+  .pt-wrap{margin:0 32px 14px;} .pt-wrap table{width:100%;}
 </style>
 </head>
 <body>
@@ -208,6 +215,7 @@
   <button class="tab-btn" data-tab="ops">✅ Acciones de Operaciones</button>
   <button class="tab-btn" data-tab="invitados">👥 Lista de Invitados</button>
   <button class="tab-btn" data-tab="sponsors">🏢 Sponsors</button>
+  <button class="tab-btn" data-tab="personas">🧩 Personas para tracks</button>
 </div>
 
 <div id="pwGateOverlay" class="pw-gate-overlay hidden">
@@ -417,6 +425,29 @@
     <p class="footer-note" style="margin-top:14px;">
       Al agregar un sponsor queda en "Contactado". Arrastra la tarjeta a otro recuadro a medida que avance la negociación: Contactado → Rechazado / Contestado positivo → OC enviada → Factura enviada. Desde "Contestado positivo" puedes indicar la categoría de sponsor (texto libre — las categorías oficiales aún no están definidas). Al pasar a "Factura enviada" aparece el recuadro para registrar la fecha de pago del sponsor. Esta tabla se guarda en Google Sheets, en una pestaña llamada "sponsors".
     </p>
+  </section>
+  <!-- ================= PERSONAS PARA TRACKS ================= -->
+  <section id="tab-personas" class="panel hidden">
+    <div class="pt-wrap">
+      <p class="section-note" id="ptNote">Cargando…</p>
+      <div class="pt-grid" id="ptTracks"></div>
+      <div class="stat-row" id="ptStats"></div>
+    </div>
+    <div class="chart-card pt-wrap" style="max-height:none;">
+      <div class="trend-title" style="margin-bottom:10px;">👥 Compras por comprador y track (equipos = 3 o más cupos)</div>
+      <div class="toolbar" style="padding:0 0 10px;">
+        <select id="ptTrack"><option value="">Todos los tracks</option><option value="G">Track 1</option><option value="C">Track 2</option><option value="R">Track 3</option></select>
+        <select id="ptTam"><option value="">Todos los tamaños</option><option value="1">1 cupo</option><option value="2">2 cupos</option><option value="3">3 personas</option><option value="4">4 personas</option><option value="5">5 personas</option><option value="6">6 o más</option></select>
+        <select id="ptAct"><option value="">Todas las activaciones</option><option value="0">Ninguna activada</option><option value="p">Parcialmente activada</option><option value="t">Todas activadas</option></select>
+        <input type="text" id="ptBuscar" placeholder="Buscar comprador o correo...">
+        <div class="spacer"></div><span id="ptCount" class="section-note"></span>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Track</th><th>Comprador</th><th>Correo</th><th>Compra</th><th>Cupos</th><th>Activados</th><th>Nota</th></tr></thead><tbody id="ptEquipos"></tbody></table></div>
+    </div>
+    <div class="chart-card pt-wrap" style="max-height:none;">
+      <div class="trend-title" style="margin-bottom:10px;">🔁 Personas inscritas en más de un track</div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Track 1</th><th>Track 2</th><th>Track 3</th><th>Activadas</th></tr></thead><tbody id="ptMulti"></tbody></table></div>
+    </div>
   </section>
 </main>
 
@@ -841,6 +872,7 @@ let nextSponsorsId = 1;
 // Clave validada contra el backend al desbloquear Invitados/Sponsors (en memoria, se
 // pierde al recargar la página). Nunca se guarda una contraseña fija en este archivo.
 let unlockedKey = null;
+let ptData = null;
 
 
 /* ===== LIVE SYNC vía Apps Script API (lectura y escritura en Google Sheets) ===== */
@@ -882,6 +914,7 @@ async function fetchLiveData(){
       nextSponsorsId = Math.max(...sponsors.map(s=>s.id), 0) + 1;
       refreshSponsors();
     }
+    if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); }
     if(data.ecopass && data.ecopass.tickets && data.ecopass.tickets.length){
       ECOPASS_TICKETS = data.ecopass.tickets;
       renderEcopass();
@@ -1049,7 +1082,7 @@ const CARTA_TEXTOS_POR_TIPO = {
 // ---------- Tabs (con gate de contraseña REAL para Invitados y Sponsors) ----------
 // La contraseña no vive en este archivo: se verifica contra el backend (Apps Script),
 // que solo entrega los datos de invitados/sponsors cuando la clave es correcta.
-const PW_GATE_PROTECTED = { invitados:true, sponsors:true };
+const PW_GATE_PROTECTED = { invitados:true, sponsors:true, personas:true };
 const pwGateUnlocked = {};
 let pwGatePendingTab = null;
 
@@ -1059,6 +1092,8 @@ function activateTab(tabKey){
   document.getElementById('tab-ops').classList.toggle('hidden', tabKey!=='ops');
   document.getElementById('tab-invitados').classList.toggle('hidden', tabKey!=='invitados');
   document.getElementById('tab-sponsors').classList.toggle('hidden', tabKey!=='sponsors');
+  document.getElementById('tab-personas').classList.toggle('hidden', tabKey!=='personas');
+  if(tabKey==='personas'){ if(ptData) renderPT(); else fetchLiveData(); }
 }
 
 function showPwGate(tabKey){
@@ -1097,6 +1132,7 @@ async function tryPwGateSubmit(){
         nextSponsorsId = Math.max(...sponsors.map(s=>s.id), 0) + 1;
         refreshSponsors();
       }
+      if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); }
       hidePwGate();
       activateTab(tabKey);
     } else {
@@ -1119,13 +1155,58 @@ document.getElementById('pwGateOverlay').addEventListener('click', e=>{ if(e.tar
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
     const tabKey = btn.dataset.tab;
-    if(PW_GATE_PROTECTED[tabKey] && !pwGateUnlocked[tabKey]){
+    if(PW_GATE_PROTECTED[tabKey] && !pwGateUnlocked[tabKey] && !unlockedKey){
       showPwGate(tabKey);
       return;
     }
     activateTab(tabKey);
   });
 });
+
+// ================= PERSONAS PARA TRACKS =================
+const PT_NOMBRE = {G:'Track 1 · Generación, guardado e indexación', C:'Track 2 · Consulta de resúmenes de paciente', R:'Track 3 · Recuperación y consolidación'};
+const PT_CORTO = {G:'Track 1', C:'Track 2', R:'Track 3'};
+function ptEsc(x){ return String(x==null?'':x).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderPT(){
+  if(!ptData) return;
+  const E = ptData.equipos, P = ptData.personas||[], M = ptData.meta||{};
+  document.getElementById('ptNote').innerHTML = '<strong>Datos de Ecopass al '+ptEsc(M.fecha||'')+'</strong> (evento '+ptEsc(M.evento||'')+'). Criterio: '+ptEsc(M.heuristica||'')+' <span class="pt-warn">POR VALIDAR</span>. Se actualiza con la tarea programada.';
+  const tracks = ['G','C','R'];
+  document.getElementById('ptTracks').innerHTML = tracks.map(t=>{
+    const all = E.filter(e=>e.t===t), es = all.filter(e=>e.n>=3), peq = all.filter(e=>e.n<3), cupos = es.reduce((s,e)=>s+e.n,0), act = es.reduce((s,e)=>s+e.a,0);
+    const tam = {3:0,4:0,5:0,6:0}; es.forEach(e=>{ tam[e.n>=6?6:e.n] = (tam[e.n>=6?6:e.n]||0)+1; });
+    const tk = (M.tickets||{})[t];
+    return '<div class="pt-card"><h3>'+ptEsc(PT_NOMBRE[t])+'</h3><div class="big">'+es.length+' <span style="font-size:14px;font-weight:600">equipos</span></div>'
+      + '<div class="section-note">'+cupos+' cupos en equipos · '+act+' activados · '+peq.length+' compras de 1–2 cupos (sin equipo)'+(tk?' · '+tk+' entradas vendidas en el track':'')+'</div>'
+      + '<div class="pt-bars"><span class="pt-chip">3 pers.: '+(tam[3]||0)+'</span><span class="pt-chip">4 pers.: '+(tam[4]||0)+'</span><span class="pt-chip">5 pers.: '+(tam[5]||0)+'</span><span class="pt-chip pt-warn">6+: '+(tam[6]||0)+'</span></div></div>';
+  }).join('');
+  const EQ = E.filter(e=>e.n>=3), compr = new Set(EQ.map(e=>e.e)).size, multi = P.filter(p=>((p.G>0)+(p.C>0)+(p.R>0))>1);
+  const card=(l,v,s)=>'<div class="stat-card"><div class="label">'+l+'</div><div class="value">'+v+'</div><div class="sub">'+s+'</div></div>';
+  document.getElementById('ptStats').innerHTML = card('Equipos (entradas)',EQ.length,'compras de 3 o más cupos, por track')+card('Compras de 1–2 cupos',E.length-EQ.length,'deben unirse a un equipo')
+    + card('Compradores de equipos',compr,'personas distintas con ≥3 cupos')
+    + card('Personas únicas',P.length,'en la base depurada')
+    + card('En más de un track',multi.length,'pueden elegir sin límite')
+    + card('Activadas',M.activadas==null?'—':M.activadas,'entradas con asistente asignado');
+  renderPTEquipos();
+  document.getElementById('ptMulti').innerHTML = multi.sort((a,b)=>a.n.localeCompare(b.n)).map(p=>'<tr><td>'+ptEsc(p.n)+'</td><td>'+ptEsc(String(p.m).split(';').join(', '))+'</td><td>'+(p.G||'')+'</td><td>'+(p.C||'')+'</td><td>'+(p.R||'')+'</td><td>'+p.a+'</td></tr>').join('') || '<tr><td colspan="6">Sin datos</td></tr>';
+}
+function renderPTEquipos(){
+  if(!ptData) return;
+  const t=document.getElementById('ptTrack').value, z=document.getElementById('ptTam').value, a=document.getElementById('ptAct').value, q=document.getElementById('ptBuscar').value.trim().toLowerCase();
+  const rows = ptData.equipos.filter(e=>{
+    if(t && e.t!==t) return false;
+    if(z && (z==='6' ? e.n<6 : e.n!==Number(z))) return false;
+    if(a==='0' && e.a!==0) return false;
+    if(a==='p' && !(e.a>0 && e.a<e.n)) return false;
+    if(a==='t' && e.a<e.n) return false;
+    if(q && !(String(e.c).toLowerCase().includes(q)||String(e.e).toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((x,y)=>x.t.localeCompare(y.t)||String(x.c).localeCompare(String(y.c)));
+  document.getElementById('ptCount').textContent = rows.length+' de '+ptData.equipos.length+' equipos';
+  document.getElementById('ptEquipos').innerHTML = rows.map(e=>'<tr><td><span class="pt-tag">'+PT_CORTO[e.t]+'</span></td><td>'+ptEsc(e.c)+'</td><td>'+ptEsc(e.e)+'</td><td>'+ptEsc(e.f)+'</td><td>'+e.n+(e.n>5?' <span class="pt-warn">⚠ más de 5</span>':(e.n<3?' <span class="pt-warn">sin equipo</span>':''))+'</td><td class="'+(e.a>=e.n?'pt-ok':(e.a===0?'pt-warn':''))+'">'+e.a+' / '+e.n+'</td><td>'+ptEsc(e.o||'')+'</td></tr>').join('') || '<tr><td colspan="7">Sin resultados</td></tr>';
+}
+['ptTrack','ptTam','ptAct'].forEach(id=>document.getElementById(id).addEventListener('change',renderPTEquipos));
+document.getElementById('ptBuscar').addEventListener('input',renderPTEquipos);
 
 // ================= COMMS =================
 function renderCommsStats(){
