@@ -234,6 +234,7 @@
 <main>
   <!-- ================= COMMS TAB ================= -->
   <section id="tab-comms" class="panel">
+    <div class="ecopass-wrap" id="ptUnicas" style="margin-bottom:0"></div>
     <div class="ecopass-wrap" id="ecopassCard"></div>
     <div class="chart-card" id="taller1Card" style="margin:14px 32px 0; max-height:none;"></div>
     <div class="chart-card" id="taller2Card" style="margin:14px 32px 0; max-height:none;"></div>
@@ -925,7 +926,7 @@ async function fetchLiveData(){
       nextSponsorsId = Math.max(...sponsors.map(s=>s.id), 0) + 1;
       refreshSponsors();
     }
-    if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); }
+    if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); renderUnicas(); }
     if(data.ecopass && data.ecopass.tickets && data.ecopass.tickets.length){
       ECOPASS_TICKETS = data.ecopass.tickets;
       renderEcopass();
@@ -1143,7 +1144,7 @@ async function tryPwGateSubmit(){
         nextSponsorsId = Math.max(...sponsors.map(s=>s.id), 0) + 1;
         refreshSponsors();
       }
-      if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); }
+      if(data.personasTracks && Array.isArray(data.personasTracks.equipos)){ ptData = data.personasTracks; renderPT(); renderUnicas(); }
       hidePwGate();
       activateTab(tabKey);
     } else {
@@ -2051,6 +2052,19 @@ function escapeHtml(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function renderUnicas(){
+  const el = document.getElementById('ptUnicas');
+  if(!el) return;
+  if(!ptData || !Array.isArray(ptData.personas) || !ptData.personas.length){ el.innerHTML=''; return; }
+  const P = ptData.personas, M = ptData.meta || {};
+  const L = (M.lista||[]).length;
+  const multi = P.filter(x=>((x.G>0)+(x.C>0)+(x.R>0))>=2).length;
+  el.innerHTML = '<div class="ecopass-card" style="border-left:4px solid #1F3864">'
+    + '<div class="ep-title">👥 Personas únicas inscritas — días 2 y 3</div>'
+    + '<div style="font-size:42px;font-weight:700;line-height:1.1;margin:4px 0">'+P.length+'</div>'
+    + '<div class="ep-ts" style="margin:0">'+(L? L+' entradas vendidas, ':'')+multi+' personas están en más de un track, por eso las entradas superan a las personas. Una persona = un RUT. Datos de Ecopass al '+ptEsc(M.fecha||'')+'.</div>'
+    + '</div>';
+}
 function renderEcopass(){
   const container = document.getElementById('ecopassCard');
   if(!ECOPASS_TICKETS || !ECOPASS_TICKETS.length){ container.innerHTML = ''; return; }
