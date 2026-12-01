@@ -1093,7 +1093,7 @@ const CARTA_TEXTOS_POR_TIPO = {
 // ---------- Tabs (con gate de contraseña REAL para Invitados y Sponsors) ----------
 // La contraseña no vive en este archivo: se verifica contra el backend (Apps Script),
 // que solo entrega los datos de invitados/sponsors cuando la clave es correcta.
-const PW_GATE_PROTECTED = { invitados:true, sponsors:true, personas:true };
+const PW_GATE_PROTECTED = { invitados:true, sponsors:true };
 const pwGateUnlocked = {};
 let pwGatePendingTab = null;
 
@@ -1181,7 +1181,7 @@ function ptEsc(x){ return String(x==null?'':x).replace(/[&<>"]/g, c=>({'&':'&amp
 function renderPT(){
   if(!ptData) return;
   const E = ptData.equipos, P = ptData.personas||[], M = ptData.meta||{};
-  document.getElementById('ptNote').innerHTML = '<strong>Datos de Ecopass al '+ptEsc(M.fecha||'')+'</strong> (evento '+ptEsc(M.evento||'')+'). Criterio: '+ptEsc(M.heuristica||'')+' <span class="pt-warn">POR VALIDAR</span>. Se actualiza con la tarea programada.';
+  document.getElementById('ptNote').innerHTML = '<strong>Acceso libre, sin clave.</strong> <strong>Datos de Ecopass al '+ptEsc(M.fecha||'')+'</strong> (evento '+ptEsc(M.evento||'')+'). Criterio: '+ptEsc(M.heuristica||'')+' <span class="pt-warn">POR VALIDAR</span>. Se actualiza con la tarea programada.';
   const tracks = ['G','C','R'];
   document.getElementById('ptTracks').innerHTML = tracks.map(t=>{
     const all = E.filter(e=>e.t===t), es = all.filter(e=>e.n>=3), peq = all.filter(e=>e.n<3), cupos = es.reduce((s,e)=>s+e.n,0), act = es.reduce((s,e)=>s+e.a,0);
