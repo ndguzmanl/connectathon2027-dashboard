@@ -448,6 +448,17 @@
       <div class="trend-title" style="margin-bottom:10px;">🔁 Personas inscritas en más de un track</div>
       <div style="overflow-x:auto"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Track 1</th><th>Track 2</th><th>Track 3</th><th>Activadas</th></tr></thead><tbody id="ptMulti"></tbody></table></div>
     </div>
+    <div class="chart-card pt-wrap" style="max-height:none;">
+      <div class="trend-title" style="margin-bottom:4px;">📋 Lista completa de inscritos, días 2 y 3 (tal como aparece en Ecopass)</div>
+      <p class="section-note" id="ptListaNote" style="margin:0 0 10px;"></p>
+      <div class="toolbar" style="padding:0 0 10px;">
+        <select id="lsTrack"><option value="">Todos los tracks</option><option value="G">Track 1</option><option value="C">Track 2</option><option value="R">Track 3</option></select>
+        <select id="lsEstado"><option value="">Todos los estados</option><option value="1">Activado</option><option value="0">No activado</option></select>
+        <input type="text" id="lsBuscar" placeholder="Buscar nombre o correo...">
+        <div class="spacer"></div><span id="lsCount" class="section-note"></span>
+      </div>
+      <div style="overflow-x:auto;max-height:640px;overflow-y:auto"><table><thead><tr><th>#</th><th>Nombre</th><th>Correo</th><th>Fecha de registro</th><th>Ticket</th><th>Estado</th></tr></thead><tbody id="ptLista"></tbody></table></div>
+    </div>
   </section>
 </main>
 
@@ -1175,7 +1186,7 @@ function renderPT(){
   document.getElementById('ptTracks').innerHTML = tracks.map(t=>{
     const all = E.filter(e=>e.t===t), es = all.filter(e=>e.n>=3), peq = all.filter(e=>e.n<3), cupos = es.reduce((s,e)=>s+e.n,0), act = es.reduce((s,e)=>s+e.a,0);
     const tam = {3:0,4:0,5:0,6:0}; es.forEach(e=>{ tam[e.n>=6?6:e.n] = (tam[e.n>=6?6:e.n]||0)+1; });
-    const tk = (M.tickets||{})[t];
+    const LS = M.lista||[]; const tk = LS.length ? LS.filter(x=>x[2]===t).length : (M.tickets||{})[t];
     return '<div class="pt-card"><h3>'+ptEsc(PT_NOMBRE[t])+'</h3><div class="big">'+es.length+' <span style="font-size:14px;font-weight:600">equipos</span></div>'
       + '<div class="section-note">'+cupos+' cupos en equipos · '+act+' activados · '+peq.length+' compras de 1–2 cupos (sin equipo)'+(tk?' · '+tk+' entradas vendidas en el track':'')+'</div>'
       + '<div class="pt-bars"><span class="pt-chip">3 pers.: '+(tam[3]||0)+'</span><span class="pt-chip">4 pers.: '+(tam[4]||0)+'</span><span class="pt-chip">5 pers.: '+(tam[5]||0)+'</span><span class="pt-chip pt-warn">6+: '+(tam[6]||0)+'</span></div></div>';
@@ -1186,8 +1197,9 @@ function renderPT(){
     + card('Compradores de equipos',compr,'personas distintas con ≥3 cupos')
     + card('Personas únicas',P.length,'en la base depurada')
     + card('En más de un track',multi.length,'pueden elegir sin límite')
-    + card('Activadas',M.activadas==null?'—':M.activadas,'entradas con asistente asignado');
-  renderPTEquipos();
+    + card('Inscritos en Ecopass',(M.lista||[]).length||'—','tickets de los días 2 y 3')
+    + card('Activadas',(M.lista||[]).length?(M.lista.filter(x=>x[4]===1).length):(M.activadas==null?'—':M.activadas),'entradas con asistente asignado');
+  renderPTEquipos(); renderPTLista();
   document.getElementById('ptMulti').innerHTML = multi.sort((a,b)=>a.n.localeCompare(b.n)).map(p=>'<tr><td>'+ptEsc(p.n)+'</td><td>'+ptEsc(String(p.m).split(';').join(', '))+'</td><td>'+(p.G||'')+'</td><td>'+(p.C||'')+'</td><td>'+(p.R||'')+'</td><td>'+p.a+'</td></tr>').join('') || '<tr><td colspan="6">Sin datos</td></tr>';
 }
 function renderPTEquipos(){
@@ -1205,6 +1217,18 @@ function renderPTEquipos(){
   document.getElementById('ptCount').textContent = rows.length+' de '+ptData.equipos.length+' equipos';
   document.getElementById('ptEquipos').innerHTML = rows.map(e=>'<tr><td><span class="pt-tag">'+PT_CORTO[e.t]+'</span></td><td>'+ptEsc(e.c)+'</td><td>'+ptEsc(e.e)+'</td><td>'+ptEsc(e.f)+'</td><td>'+e.n+(e.n>5?' <span class="pt-warn">⚠ más de 5</span>':(e.n<3?' <span class="pt-warn">sin equipo</span>':''))+'</td><td class="'+(e.a>=e.n?'pt-ok':(e.a===0?'pt-warn':''))+'">'+e.a+' / '+e.n+'</td><td>'+ptEsc(e.o||'')+'</td></tr>').join('') || '<tr><td colspan="7">Sin resultados</td></tr>';
 }
+function ptFecha(f){ const m=String(f).split('-'); const mes=['','ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m[1]]; return (+m[2])+' '+mes+' '+m[0]; }
+function renderPTLista(){
+  if(!ptData) return;
+  const LS=(ptData.meta||{}).lista||[];
+  document.getElementById('ptListaNote').textContent = LS.length ? ((ptData.meta.listaFuente||'')+'. Orden: más recientes primero, igual que Ecopass. No incluye RUT.') : 'La lista completa aún no está cargada en la API.';
+  const t=document.getElementById('lsTrack').value, e=document.getElementById('lsEstado').value, q=document.getElementById('lsBuscar').value.trim().toLowerCase();
+  const rows=[]; LS.forEach((x,i)=>{ if(t&&x[2]!==t) return; if(e!==''&&String(x[4])!==e) return; if(q&&!(String(x[0]).toLowerCase().includes(q)||String(x[1]).toLowerCase().includes(q))) return; rows.push([i+1,x]); });
+  document.getElementById('lsCount').textContent = rows.length+' de '+LS.length+' inscritos';
+  document.getElementById('ptLista').innerHTML = rows.map(([n,x])=>'<tr><td>'+n+'</td><td>'+ptEsc(x[0])+'</td><td>'+ptEsc(x[1])+'</td><td>'+ptEsc(ptFecha(x[3]))+'</td><td><span class="pt-tag">'+PT_CORTO[x[2]]+'</span></td><td class="'+(x[4]?'pt-ok':'pt-warn')+'">'+(x[4]?'Activado':'No activado')+'</td></tr>').join('') || '<tr><td colspan="6">Sin resultados</td></tr>';
+}
+['lsTrack','lsEstado'].forEach(id=>document.getElementById(id).addEventListener('change',renderPTLista));
+document.getElementById('lsBuscar').addEventListener('input',renderPTLista);
 ['ptTrack','ptTam','ptAct'].forEach(id=>document.getElementById(id).addEventListener('change',renderPTEquipos));
 document.getElementById('ptBuscar').addEventListener('input',renderPTEquipos);
 
