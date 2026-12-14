@@ -2064,6 +2064,15 @@ function renderUnicas(){
   const t1 = P.filter(x=>nT(x)===1).length, t2 = P.filter(x=>nT(x)===2).length, t3 = P.filter(x=>nT(x)===3).length;
   const g3 = P.filter(x=>nT(x)===3).sort((a,b)=>nE(b)-nE(a)||a.n.localeCompare(b.n,'es'));
   const g6 = P.filter(x=>nE(x)>=6).sort((a,b)=>nE(b)-nE(a)||a.n.localeCompare(b.n,'es'));
+  // Entradas activadas (asistente asignado en Ecopass). Días 2 y 3: de la lista en vivo. Día 1: lectura de Ecopass (evento 18898) — manual, POR ACTUALIZAR con la tarea diaria.
+  const DIA1 = {act:186, total:186, correos:179, fecha:'2026-12-14'};
+  const LSt = (M.lista||[]), actE = LSt.filter(x=>x[4]===1).length, actP = P.filter(x=>(x.a||0)>0).length;
+  const act23 = '<div style="margin-left:auto;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 14px;min-width:250px;font-size:12px;line-height:1.5">'
+    + '<div style="letter-spacing:.04em;text-transform:uppercase;opacity:.85;margin-bottom:2px">✅ Personas con entrada activada</div>'
+    + '<div><b style="font-size:20px">'+DIA1.act+'</b> <span style="opacity:.9">Día 1 · de '+DIA1.total+' entradas ('+DIA1.correos+' correos distintos)</span></div>'
+    + (LSt.length ? '<div><b style="font-size:20px">'+actE+'</b> <span style="opacity:.9">Días 2 y 3 · de '+LSt.length+' entradas ('+actP+' personas con al menos una)</span></div>' : '<div style="opacity:.8">Días 2 y 3: sin datos de activación</div>')
+    + '<div style="opacity:.7;font-size:11px;margin-top:2px">Día 1: Ecopass al '+DIA1.fecha+' · Días 2 y 3: Ecopass al '+ptEsc(M.fecha||'')+'</div>'
+    + '</div>';
   const chip = (n,t) => '<div style="background:rgba(255,255,255,.14);border-radius:10px;padding:6px 12px;min-width:92px"><div style="font-size:20px;font-weight:700;line-height:1.1">'+n+'</div><div style="font-size:11px;opacity:.9">'+t+'</div></div>';
   const lis = arr => arr.map(x=>'<li>'+ptEsc(x.n)+' <span style="opacity:.75">('+nE(x)+' entradas'+(nT(x)>1?', '+nT(x)+' tracks':'')+')</span></li>').join('');
   el.innerHTML = '<div style="background:#1F3864;color:#fff;padding:12px 32px;font-family:inherit">'
@@ -2071,6 +2080,7 @@ function renderUnicas(){
     +   '<div><div style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;opacity:.85">👥 Personas únicas inscritas · días 2 y 3</div>'
     +   '<div style="font-size:40px;font-weight:800;line-height:1.05">'+P.length+'</div></div>'
     +   chip(entradas,'entradas vendidas')+chip(t1,'en 1 track')+chip(t2,'en 2 tracks')+chip(t3,'en los 3 tracks')+chip(g6.length,'con 6 o más entradas')
+    +   act23
     + '</div>'
     + '<div style="font-size:12px;opacity:.85;margin-top:6px">Se cuenta cada persona una sola vez (un RUT = una persona), aunque esté en varios tracks o haya comprado muchas entradas. Ecopass al '+ptEsc(M.fecha||'')+'.</div>'
     + '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Ver nombres: en los 3 tracks ('+g3.length+') y con 6 o más entradas ('+g6.length+')</summary>'
